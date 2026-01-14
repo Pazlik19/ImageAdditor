@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <img id = "curent-image" src = "" style="max-width: 500px;" >
+    <div>
+        <button id = "previous-image-button">
+           Предидущая фотография
+        </button>
+         <button id = "next-image-button">
+        Следующая фотография
+        </button>
+    </div>
+    <p id = "P"></p>
+</body>
+</html>
+
+<script>
+const buttonNextImage = document.getElementById('next-image-button');
+const buttonPreviousImage = document.getElementById('previous-image-button');
+const curentImage = document.getElementById('curent-image');
+const p = document.getElementById('P');
+
+let imageNumber = 0;
+let imageUrls = [];
+
+// Загружаем все URL один раз при загрузке страницы
+async function loadImageUrls() {
+    try {
+        const response = await fetch("http://127.0.0.1:8000/getNextImage");
+        if (!response.ok){
+            throw new Error(response.status)
+        }
+        const responseData = await response.json();
+       
+        // Сохраняем все URL в глобальную переменную
+        imageUrls = responseData.data.map(element => element.url);
+        
+        // Показываем первое изображение
+        if (imageUrls.length > 0) {
+            curentImage.src = imageUrls[0];
+            updateImageCounter();
+        }
+        
+        return imageUrls;
+
+    } catch (error){
+        console.error('Error fetching images:', error);
+        p.textContent = 'Ошибка при загрузке изображений: ' + error.message;
+        return null;
+    }
+}
+
+function showImage(index) {
+    if (imageUrls.length === 0) {
+        p.textContent = 'Нет доступных изображений';
+        return;
+    }
+    
+    // Корректируем индекс, если он вышел за пределы
+    if (index >= imageUrls.length) {
+        imageNumber = 0; // Вернуться к первому изображению
+    } else if (index < 0) {
+        imageNumber = imageUrls.length - 1; // Перейти к последнему изображению
+    } else {
+        imageNumber = index;
+    }
+    
+    // Устанавливаем изображение
+    curentImage.src = `/media/${imageUrls[imageNumber]}`;
+    updateImageCounter();
+}
+
+function updateImageCounter() {
+    p.textContent = `Изображение ${imageNumber + 1} из ${imageUrls.length}`;
+}
+
+function nextImage() {
+    showImage(imageNumber + 1);
+}
+
+function previousImage() {
+    showImage(imageNumber - 1);
+}
+
+// Инициализация при загрузке страницы
+document.addEventListener('DOMContentLoaded', async () => {
+    await loadImageUrls();
+    
+    // Добавляем обработчики событий
+    buttonNextImage.addEventListener('click', nextImage);
+    buttonPreviousImage.addEventListener('click', previousImage);
+});
+</script>

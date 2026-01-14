@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Рисование прямоугольников на изображении</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #333;
+        }
+        
+        .toolbar {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: center;
+        }
+        
+        .toolbar button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        
+        #drawBtn {
+            background: #3498db;
+            color: white;
+        }
+        
+        #drawBtn:hover {
+            background: #2980b9;
+        }
+        
+        #clearBtn {
+            background: #e74c3c;
+            color: white;
+        }
+        
+        #clearBtn:hover {
+            background: #c0392b;
+        }
+        
+        #saveBtn {
+            background: #2ecc71;
+            color: white;
+        }
+        
+        #saveBtn:hover {
+            background: #27ae60;
+        }
+        
+        .canvas-container {
+            position: relative;
+            display: inline-block;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        
+        canvas {
+            display: block;
+            cursor: crosshair;
+        }
+        
+        .instructions {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 4px;
+            padding: 15px;
+            margin-top: 20px;
+            color: #856404;
+        }
+        
+        .rectangles-list {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .rectangles-list h3 {
+            margin-bottom: 10px;
+            color: #333;
+        }
+        
+        .rectangle-item {
+            background: #f8f9fa;
+            padding: 10px;
+            margin-bottom: 8px;
+            border-left: 4px solid #3498db;
+            border-radius: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .rectangle-item:hover {
+            background: #e9ecef;
+        }
+        
+        .delete-btn {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 4px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        
+        .delete-btn:hover {
+            background: #c82333;
+        }
+        
+        .status-bar {
+            background: #17a2b8;
+            color: white;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            text-align: center;
+            font-weight: bold;
+        }
+        
+        .color-picker {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .color-option {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: transform 0.2s;
+        }
+        
+        .color-option:hover {
+            transform: scale(1.1);
+        }
+        
+        .color-option.active {
+            border-color: #333;
+            transform: scale(1.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🖼️ Рисование прямоугольников на изображении</h1>
+        
+        <div class="status-bar" id="statusBar">
+            🟢 Готов к рисованию. Кликните первую точку
+        </div>
+        
+        <div class="toolbar">
+            <button id="drawBtn">✏️ Рисовать прямоугольник (2 клика)</button>
+            <button id="dragBtn">📏 Рисовать перетаскиванием</button>
+            <button id="clearBtn">🗑️ Очистить все</button>
+            <button id="saveBtn">💾 Сохранить координаты (JSON)</button>
+            
+            <div class="color-picker">
+                <span>Цвет обводки:</span>
+                <div class="color-option active" style="background-color: #e74c3c;" data-color="#e74c3c"></div>
+                <div class="color-option" style="background-color: #3498db;" data-color="#3498db"></div>
+                <div class="color-option" style="background-color: #2ecc71;" data-color="#2ecc71"></div>
+                <div class="color-option" style="background-color: #f39c12;" data-color="#f39c12"></div>
+                <div class="color-option" style="background-color: #9b59b6;" data-color="#9b59b6"></div>
+            </div>
+            
+            <div style="margin-left: auto;">
+                <label for="lineWidth">Толщина линии: </label>
+                <input type="range" id="lineWidth" min="1" max="10" value="2">
+                <span id="lineWidthValue">2px</span>
+            </div>
+        </div>
+        
+        <div class="canvas-container">
+            <canvas id="mainCanvas"></canvas>
+        </div>
+        
+        <div class="rectangles-list">
+            <h3>📋 Список прямоугольников (кликните для выделения):</h3>
+            <div id="rectanglesContainer"></div>
+        </div>
+        
+        <div class="instructions">
+            <h4>📚 Инструкция:</h4>
+            <p>1. <strong>Режим "2 клика"</strong>: Нажмите первую точку → затем вторую точку</p>
+            <p>2. <strong>Режим "перетаскивания"</strong>: Зажмите ЛКМ и тяните для создания прямоугольника</p>
+            <p>3. <strong>Выделение</strong>: Кликните на прямоугольник в списке для выделения</p>
+            <p>4. <strong>Удаление</strong>: Кнопка удаления в списке или выделите и нажмите Delete</p>
+            <p>5. <strong>Перемещение</strong>: Выделите и перетащите (скоро будет реализовано)</p>
+        </div>
+    </div>
+
+    <script>
+        // ===== ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ =====
+        const canvas = document.getElementById('mainCanvas');
+        const ctx = canvas.getContext('2d');
+        const statusBar = document.getElementById('statusBar');
+        const rectanglesContainer = document.getElementById('rectanglesContainer');
+        const lineWidthInput = document.getElementById('lineWidth');
+        const lineWidthValue = document.getElementById('lineWidthValue');
+        
+        // Настройки по умолчанию
+        const defaultImageUrl = 'https://images.unsplash.com/photo-1575936123452-b67c3203c357?w=800&q=80';
+        
+        let rectangles = []; // Массив всех прямоугольников
+        let isDrawing = false; // Флаг режима рисования
+        let drawMode = 'twoClicks'; // 'twoClicks' или 'drag'
+        let firstClick = null; // Первая точка для режима 2 кликов
+        let dragStart = null; // Начальная точка для перетаскивания
+        let currentRect = null; // Прямоугольник в процессе рисования
+        let selectedRectIndex = -1; // Индекс выделенного прямоугольника
+        
+        // Настройки стиля
+        let strokeColor = '#e74c3c';
+        let lineWidth = 2;
+        
+        // ===== ИНИЦИАЛИЗАЦИЯ =====
+        function init() {
+            // Устанавливаем размер canvas
+            canvas.width = 800;
+            canvas.height = 600;
+            
+            // Загружаем изображение по умолчанию
+            loadImage(defaultImageUrl);
+            
+            // Настройка событий
+            setupEventListeners();
+            
+            // Инициализация интерфейса
+            updateRectanglesList();
+            
+            // Рисуем начальное состояние
+            redrawCanvas();
+        }
+        
+        // ===== ЗАГРУЗКА ИЗОБРАЖЕНИЯ =====
+        function loadImage(url) {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = function() {
+                // Масштабируем canvas под размер изображения
+                canvas.width = img.width;
+                canvas.height = img.height;
+                
+                // Рисуем изображение
+                ctx.drawImage(img, 0, 0);
+                
+                // Обновляем список прямоугольников
+                updateRectanglesList();
+            };
+            img.onerror = function() {
+                alert('Ошибка загрузки изображения. Используется изображение по умолчанию.');
+                // Создаем простое изображение если загрузка не удалась
+                ctx.fillStyle = '#ecf0f1';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#bdc3c7';
+                ctx.font = '20px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('Загрузите свое изображение', canvas.width/2, canvas.height/2);
+            };
+            img.src = url;
+        }
+        
+        // ===== НАСТРОЙКА СОБЫТИЙ =====
+        function setupEventListeners() {
+            // События мыши на canvas
+            canvas.addEventListener('mousedown', handleMouseDown);
+            canvas.addEventListener('mousemove', handleMouseMove);
+            canvas.addEventListener('mouseup', handleMouseUp);
+            
+            // События кнопок тулбара
+            document.getElementById('drawBtn').addEventListener('click', () => {
+                setDrawMode('twoClicks');
+                statusBar.textContent = '✏️ Режим: 2 клика. Кликните первую точку';
+            });
+            
+            document.getElementById('dragBtn').addEventListener('click', () => {
+                setDrawMode('drag');
+                statusBar.textContent = '📏 Режим: перетаскивание. Зажмите и тяните';
+            });
+            
+            document.getElementById('clearBtn').addEventListener('click', clearAllRectangles);
+            document.getElementById('saveBtn').addEventListener('click', saveRectanglesToJSON);
+            
+            // События выбора цвета
+            document.querySelectorAll('.color-option').forEach(option => {
+                option.addEventListener('click', function() {
+                    document.querySelectorAll('.color-option').forEach(opt => opt.classList.remove('active'));
+                    this.classList.add('active');
+                    strokeColor = this.dataset.color;
+                    redrawCanvas();
+                });
+            });
+            
+            // Событие изменения толщины линии
+            lineWidthInput.addEventListener('input', function() {
+                lineWidth = parseInt(this.value);
+                lineWidthValue.textContent = lineWidth + 'px';
+                redrawCanvas();
+            });
+            
+            // Событие клавиатуры (удаление по Delete)
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Delete' && selectedRectIndex !== -1) {
+                    deleteRectangle(selectedRectIndex);
+                }
+                if (e.key === 'Escape') {
+                    cancelDrawing();
+                }
+            });
+            
+            // Событие загрузки своего изображения (опционально)
+            const fileInput = document.createElement('input');
+            fileInput.type = 'file';
+            fileInput.accept = 'image/*';
+            fileInput.style.display = 'none';
+            fileInput.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(event) {
+                        loadImage(event.target.result);
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+            
+            // Добавляем кнопку загрузки своего изображения
+            const uploadBtn = document.createElement('button');
+            uploadBtn.textContent = '📁 Загрузить своё изображение';
+            uploadBtn.style.marginLeft = '10px';
+            uploadBtn.style.padding = '10px 20px';
+            uploadBtn.style.background = '#9b59b6';
+            uploadBtn.style.color = 'white';
+            uploadBtn.style.border = 'none';
+            uploadBtn.style.borderRadius = '4px';
+            uploadBtn.style.cursor = 'pointer';
+            uploadBtn.addEventListener('click', () => fileInput.click());
+            
+            document.querySelector('.toolbar').appendChild(uploadBtn);
+        }
+        
+        // ===== ОБРАБОТЧИКИ МЫШИ =====
+        function handleMouseDown(e) {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            if (drawMode === 'twoClicks') {
+                if (!firstClick) {
+                    // Первый клик
+                    firstClick = { x, y };
+                    isDrawing = true;
+                    statusBar.textContent = '🟡 Первая точка установлена. Кликните вторую точку';
+                    
+                    // Показываем первую точку
+                    drawPoint(x, y);
+                } else {
+                    // Второй клик - создаем прямоугольник
+                    createRectangle(firstClick.x, firstClick.y, x, y);
+                    firstClick = null;
+                    isDrawing = false;
+                    statusBar.textContent = '🟢 Прямоугольник создан. Кликните первую точку';
+                }
+            } else if (drawMode === 'drag') {
+                // Начало перетаскивания
+                dragStart = { x, y };
+                isDrawing = true;
+                currentRect = {
+                    x: x,
+                    y: y,
+                    width: 0,
+                    height: 0
+                };
+                statusBar.textContent = '🟡 Перетаскивайте для создания прямоугольника';
+            }
+        }
+        
+        function handleMouseMove(e) {
+            if (!isDrawing) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            if (drawMode === 'drag' && dragStart) {
+                // Обновляем текущий прямоугольник при перетаскивании
+                currentRect = {
+                    x: Math.min(dragStart.x, x),
+                    y: Math.min(dragStart.y, y),
+                    width: Math.abs(x - dragStart.x),
+                    height: Math.abs(y - dragStart.y)
+                };
+                
+                // Перерисовываем canvas с предпросмотром
+                redrawCanvas();
+                drawRectangle(currentRect, '#3498db', 1, true);
+            }
+            
+            // Показываем координаты в статусбаре
+            statusBar.textContent += ` | X: ${Math.round(x)}, Y: ${Math.round(y)}`;
+        }
+        
+        function handleMouseUp(e) {
+            if (drawMode === 'drag' && isDrawing && dragStart) {
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                
+                // Создаем прямоугольник из начальной и конечной точек
+                createRectangle(dragStart.x, dragStart.y, x, y);
+                
+                dragStart = null;
+                currentRect = null;
+                isDrawing = false;
+                statusBar.textContent = '🟢 Прямоугольник создан. Зажмите и тяните для нового';
+            }
+        }
+        
+        // ===== ФУНКЦИИ РИСОВАНИЯ =====
+        function drawRectangle(rect, color = strokeColor, width = lineWidth, isPreview = false) {
+            ctx.save();
+            
+            if (isPreview) {
+                // Для предпросмотра - пунктирная линия
+                ctx.setLineDash([5, 5]);
+                ctx.strokeStyle = color;
+                ctx.lineWidth = width;
+                ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
+                
+                // Точки в углах
+                drawPoint(rect.x, rect.y, '#3498db');
+                drawPoint(rect.x + rect.width, rect.y + rect.height, '#3498db');
+            } else {
+                // Для обычного прямоугольника
+                ctx.strokeStyle = color;
+                ctx.lineWidth = width;
+                ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
+                
+                // Полупрозрачная заливка
+                ctx.fillStyle = color.replace(')', ', 0.1)').replace('rgb', 'rgba');
+                ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+                
+                // Подпись с размерами
+                ctx.fillStyle = color;
+                ctx.font = '12px Arial';
+                ctx.fillText(
+                    `${rect.width}×${rect.height}`,
+                    rect.x + rect.width/2 - 20,
+                    rect.y + rect.height/2
+                );
+            }
+            
+            ctx.restore();
+        }
+        
+        function drawPoint(x, y, color = '#e74c3c') {
+            ctx.save();
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(x, y, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+        
+        function redrawCanvas() {
+            // Очищаем canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Рисуем изображение (для демо - простой фон)
+            ctx.fillStyle = '#ecf0f1';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Рисуем сетку (опционально)
+            drawGrid();
+            
+            // Рисуем все сохраненные прямоугольники
+            rectangles.forEach((rect, index) => {
+                const isSelected = index === selectedRectIndex;
+                drawRectangle(rect, isSelected ? '#f39c12' : strokeColor, isSelected ? 3 : lineWidth);
+            });
+            
+            // Если есть первая точка в режиме 2 кликов - показываем её
+            if (firstClick) {
+                drawPoint(firstClick.x, firstClick.y);
+            }
+        }
+        
+        function drawGrid() {
+            ctx.save();
+            ctx.strokeStyle = '#bdc3c7';
+            ctx.lineWidth = 0.5;
+            ctx.setLineDash([2, 2]);
+            
+            // Вертикальные линии
+            for (let x = 0; x < canvas.width; x += 50) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, canvas.height);
+                ctx.stroke();
+            }
+            
+            // Горизонтальные линии
+            for (let y = 0; y < canvas.height; y += 50) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+            
+            ctx.restore();
+        }
+        
+        // ===== УПРАВЛЕНИЕ ПРЯМОУГОЛЬНИКАМИ =====
+        function createRectangle(x1, y1, x2, y2) {
+            const rect = {
+                x: Math.min(x1, x2),
+                y: Math.min(y1, y2),
+                width: Math.abs(x2 - x1),
+                height: Math.abs(y2 - y1),
+                color: strokeColor,
+                lineWidth: lineWidth,
+                id: Date.now() + Math.random() // Уникальный ID
+            };
+            
+            // Добавляем в массив
+            rectangles.push(rect);
+            
+            // Выделяем новый прямоугольник
+            selectedRectIndex = rectangles.length - 1;
+            
+            // Перерисовываем и обновляем список
+            redrawCanvas();
+            updateRectanglesList();
+            
+            // Сообщаем о создании
+            statusBar.innerHTML = `✅ Создан прямоугольник ${rect.width}×${rect.height}px | Всего: ${rectangles.length}`;
+        }
+        
+        function deleteRectangle(index) {
+            if (index >= 0 && index < rectangles.length) {
+                rectangles.splice(index, 1);
+                selectedRectIndex = -1;
+                redrawCanvas();
+                updateRectanglesList();
+                statusBar.textContent = `🗑️ Прямоугольник удален | Осталось: ${rectangles.length}`;
+            }
+        }
+        
+        function clearAllRectangles() {
+            if (rectangles.length > 0 && confirm('Удалить все прямоугольники?')) {
+                rectangles = [];
+                selectedRectIndex = -1;
+                redrawCanvas();
+                updateRectanglesList();
+                statusBar.textContent = '🗑️ Все прямоугольники удалены';
+            }
+        }
+        
+        function cancelDrawing() {
+            firstClick = null;
+            dragStart = null;
+            currentRect = null;
+            isDrawing = false;
+            redrawCanvas();
+            statusBar.textContent = '🟢 Рисование отменено';
+        }
+        
+        // ===== ИНТЕРФЕЙС =====
+        function updateRectanglesList() {
+            rectanglesContainer.innerHTML = '';
+            
+            if (rectangles.length === 0) {
+                rectanglesContainer.innerHTML = '<p style="color: #666; text-align: center;">Прямоугольников пока нет</p>';
+                return;
+            }
+            
+            rectangles.forEach((rect, index) => {
+                const item = document.createElement('div');
+                item.className = 'rectangle-item';
+                if (index === selectedRectIndex) {
+                    item.style.borderLeftColor = '#f39c12';
+                    item.style.background = '#fff3cd';
+                }
+                
+                item.innerHTML = `
+                    <div>
+                        <strong>Прямоугольник ${index + 1}</strong><br>
+                        Позиция: (${Math.round(rect.x)}, ${Math.round(rect.y)})<br>
+                        Размер: ${Math.round(rect.width)}×${Math.round(rect.height)}px
+                    </div>
+                    <button class="delete-btn" onclick="deleteRectangle(${index})">Удалить</button>
+                `;
+                
+                item.addEventListener('click', (e) => {
+                    if (!e.target.classList.contains('delete-btn')) {
+                        selectedRectIndex = index;
+                        redrawCanvas();
+                        updateRectanglesList();
+                        statusBar.textContent = `🟡 Выбран прямоугольник ${index + 1}`;
+                    }
+                });
+                
+                rectanglesContainer.appendChild(item);
+            });
+        }
+        
+        function setDrawMode(mode) {
+            drawMode = mode;
+            firstClick = null;
+            dragStart = null;
+            currentRect = null;
+            isDrawing = false;
+            
+            // Обновляем кнопки
+            document.getElementById('drawBtn').style.opacity = mode === 'twoClicks' ? '1' : '0.6';
+            document.getElementById('dragBtn').style.opacity = mode === 'drag' ? '1' : '0.6';
+            
+            redrawCanvas();
+        }
+        
+        // ===== ЭКСПОРТ/ИМПОРТ =====
+        function saveRectanglesToJSON() {
+            if (rectangles.length === 0) {
+                alert('Нет прямоугольников для сохранения');
+                return;
+            }
+            
+            const data = {
+                imageSize: { width: canvas.width, height: canvas.height },
+                rectangles: rectangles.map(rect => ({
+                    x: Math.round(rect.x),
+                    y: Math.round(rect.y),
+                    width: Math.round(rect.width),
+                    height: Math.round(rect.height),
+                    color: rect.color,
+                    lineWidth: rect.lineWidth
+                })),
+                timestamp: new Date().toISOString()
+            };
+            
+            const jsonString = JSON.stringify(data, null, 2);
+            const blob = new Blob([jsonString], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `rectangles_${new Date().getTime()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            statusBar.textContent = `💾 Координаты сохранены в JSON файл | ${rectangles.length} прямоугольников`;
+        }
+        
+        // ===== ЗАПУСК ПРИЛОЖЕНИЯ =====
+        // Инициализация при загрузке страницы
+        window.addEventListener('DOMContentLoaded', init);
+        
+        // Делаем функции доступными глобально для обработчиков в HTML
+        window.deleteRectangle = deleteRectangle;
+    </script>
+</body>
+</html>
